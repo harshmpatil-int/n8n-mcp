@@ -1,6 +1,6 @@
-import { z } from 'zod';
-import dotenv from 'dotenv';
-import { logger } from '../utils/logger';
+import { z } from "zod";
+import dotenv from "dotenv";
+import { logger } from "../utils/logger";
 
 // n8n API configuration schema
 const n8nApiConfigSchema = z.object({
@@ -8,6 +8,7 @@ const n8nApiConfigSchema = z.object({
   N8N_API_KEY: z.string().min(1).optional(),
   N8N_API_TIMEOUT: z.coerce.number().positive().default(30000),
   N8N_API_MAX_RETRIES: z.coerce.number().positive().default(3),
+  N8N_AUTH_MODE: z.enum(["input", "env"]).default("env"),
 });
 
 // Track if we've loaded env vars
@@ -20,20 +21,25 @@ export function getN8nApiConfig() {
     dotenv.config();
     envLoaded = true;
   }
-  
+
   const result = n8nApiConfigSchema.safeParse(process.env);
-  
+
   if (!result.success) {
     return null;
   }
-  
+
   const config = result.data;
-  
-  // Check if both URL and API key are provided
-  if (!config.N8N_API_URL || !config.N8N_API_KEY) {
+
+  if (!config.N8N_API_URL) {
+    logger.error("N8N_API_URL is required");
     return null;
   }
-  
+
+  if (config.N8N_AUTH_MODE === "env" && !config.N8N_API_KEY) {
+    logger.error("N8N_API_KEY is required when N8N_AUTH_MODE is env");
+    return null;
+  }
+
   return {
     baseUrl: config.N8N_API_URL,
     apiKey: config.N8N_API_KEY,
